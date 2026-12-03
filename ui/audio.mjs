@@ -6,21 +6,34 @@ function engine() {
   return context;
 }
 export function enableAudio() {engine();}
-export function noise(kind, enabled, volume) {
+// Asks the browser to let audio out (call it inside a touch or key handler) and tells whether it now runs.
+export async function resumeAudio() {
+  const audio=engine();
+  if (audio.state!=='running') {
+    try {await audio.resume();} catch {}
+  }
+  return audio.state==='running';
+}
+function stopNoise(kind,current) {
+  try {current.source.stop();} catch {}
+  current.gain.disconnect();
+  playing.delete(kind);
+}
+// until (milliseconds since 1970, or 0 for no end) books a stop on the audio clock, so the noise ends with the timer
+// even when the page's own timers are held back in the background. A new end starts the noise afresh.
+export function noise(kind, enabled, volume, until=0) {
   const current=playing.get(kind);
   if (!enabled) {
-    if (current) {
-      current.source.stop();
-      current.gain.disconnect();
-      playing.delete(kind);
-    }
+    if (current) stopNoise(kind,current);
     return;
   }
   const audio=engine();
-  if (current) {
+  if (current&&current.until===until) {
     current.gain.gain.setTargetAtTime(volume/100*0.28,audio.currentTime,.04);
     return;
   }
+  if (current) stopNoise(kind,current);
+  if (until&&until<=Date.now()) return;
   const buffer=audio.createBuffer(1,audio.sampleRate*4,audio.sampleRate);
   const samples=buffer.getChannelData(0);
   let last=0;
@@ -35,8 +48,14 @@ export function noise(kind, enabled, volume) {
   source.loop=true;
   gain.gain.value=volume/100*0.28;
   source.connect(gain).connect(audio.destination);
+  source.onended=()=>{
+    if (playing.get(kind)?.source!==source) return;
+    gain.disconnect();
+    playing.delete(kind);
+  };
   source.start();
-  playing.set(kind,{source,gain});
+  if (until) source.stop(audio.currentTime+(until-Date.now())/1000);
+  playing.set(kind,{source,gain,until});
 }
 
 // Built-in end sounds are WAV files in ui/sounds, made by tools/render-sounds.mjs.
@@ -75,14 +94,20 @@ function fallbackChime() {
   });
 }
 // Only one end sound plays at a time, and it can be stopped (an added sound may last 30 seconds).
-let current=null;
-export const finishPlaying=()=>!!current;
+// Each request to play takes a new number. Stopping, or a newer request, makes the older numbers stale, so a sound
+// that was still loading (choosing in the list quickly, or "mute" right after a sound) never starts late.
+let current=null, generation=0, loading=null;
+export const finishPlaying=()=>!!current||loading===generation;
 export function stopFinish() {
+  generation++;
+  halt();
+}
+function halt() {
   try {current?.stop();} catch {}
   current=null;
 }
 function play(buffer,level=1) {
-  stopFinish();
+  halt();
   const audio=engine();
   const source=audio.createBufferSource();
   const gain=audio.createGain();
@@ -90,28 +115,47 @@ function play(buffer,level=1) {
   gain.gain.value=level;
   source.connect(gain).connect(audio.destination);
   source.onended=()=>{if (current===source) current=null;};
-  current=source;
+  // Counted as playing only once it has started, so a start that fails leaves nothing to stop.
   source.start();
+  current=source;
 }
-// Resolves to false only when a custom sound is gone. If it cannot be read just now, the chime plays
-// instead and the choice is kept.
+// Stops the sound that plays, then plays this one. Resolves to false only when a custom sound is gone and this is
+// still the latest request. If it cannot be read just now, the chime plays instead and the choice is kept.
 export async function finishSound(name) {
+  stopFinish();
+  const mine=generation;
   if (name==='mute') return true;
+  loading=mine;
+  try {return await playSound(name,mine);}
+  finally {if (loading===mine) loading=null;}
+}
+// Every wait is followed by a check that no stop or newer request came meanwhile; only then does anything play.
+async function playSound(name,mine) {
   if (name?.startsWith(CUSTOM_PREFIX)) {
     let sound;
     try {sound=await customSound(name.slice(CUSTOM_PREFIX.length));}
     catch {
-      await finishSound('chime');
+      if (mine===generation) await playSound('chime',mine);
       return true;
     }
+    if (mine!==generation) return true;
     if (!sound) {
-      await finishSound('chime');
-      return false;
+      await playSound('chime',mine);
+      return mine!==generation;
     }
-    play(sound.buffer,sound.gain);
+    try {play(sound.buffer,sound.gain);}
+    catch {await playSound('chime',mine);}
     return true;
   }
-  try {play(await builtIn(isBuiltIn(name)?name:'chime'));}
+  let buffer;
+  try {buffer=await builtIn(isBuiltIn(name)?name:'chime');}
+  catch {
+    if (mine===generation) fallbackChime();
+    return true;
+  }
+  if (mine!==generation) return true;
+  // If the file cannot be played (the audio fails to start), the short synthesised chime still marks the end.
+  try {play(buffer);}
   catch {fallbackChime();}
   return true;
 }

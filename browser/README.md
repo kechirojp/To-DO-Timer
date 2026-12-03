@@ -1,6 +1,6 @@
 # ブラウザー連携
 
-To Do を選んで計時しているあいだに、指定したサイトを Chrome か Edge で開こうとすると、すぐには開かず「作業に戻る」「開く」を選ぶ画面を挟む拡張機能です。Windows アプリと組み合わせて使います。
+アプリで計時しているあいだに（To Do を選んでいなくても。出発までの計時は除く）、指定したサイトを Chrome か Edge で開こうとすると、すぐには開かず「作業に戻る」「開く」を選ぶ画面を挟む拡張機能です。Windows アプリと組み合わせて使います。
 
 - `manifest.json` は Chrome と Edge に拡張機能の権限と入口を登録する。`key` は拡張機能の ID を固定するための公開鍵で、ID は `lelgailnkkchbanhmfbpjgdcmhliblml`（Chrome でも Edge でも同じ）。
 - `app-icon-*.png` は拡張機能の一覧やツールバーに表示するマーク。サイズごとの画像は [共通画面のアイコン](../ui/app-icon.svg) から作る。
@@ -30,4 +30,4 @@ To Do を選んで計時しているあいだに、指定したサイトを Chro
 powershell -ExecutionPolicy Bypass -File .\register.ps1 -Browser Chrome -ExtensionId 'lelgailnkkchbanhmfbpjgdcmhliblml' -Executable '<展開先>\To DO Timer.exe'
 ```
 
-Edge の場合は `-Browser Edge` を指定する。登録後に拡張機能を再読み込みし、アプリの設定で対象サイトを保存して To Do から集中を開始する。
+Edge の場合は `-Browser Edge` を指定する。登録後に拡張機能を再読み込みし、アプリの設定で対象サイトを保存して計時を始める。

@@ -449,6 +449,8 @@ async function checkIntervalRoutines(browser,url) {
     // Made weekly and back: the old start must not come back as a running countdown.
     await renamed.getByRole('button',{name:'水を一杯'}).click();
     await form.locator('[name=every]').selectOption('week');
+    // A routine made today shows today only from its time on, so the time is set late enough at any hour of the run.
+    await form.locator('[name=time]').fill('23:59');
     await page.locator('#saveButton').click();
     await home.getByRole('button',{name:'水を一杯'}).click();
     await form.locator('[name=every]').selectOption('m30');
@@ -593,7 +595,6 @@ async function checkSounds(browser,url) {
     ['chime','bell','marimba','digital','gong','harp','mute']);
   assert.deepEqual(await page.evaluate(async()=>Promise.all(['chime','gong'].map(async name=>(await fetch('sounds/'+name+'.wav')).headers.get('content-type')))),['audio/wav','audio/wav']);
   await finish.selectOption('gong');
-  await page.locator('[data-action=preview]').click();
   assert.equal(JSON.parse(await page.evaluate(()=>localStorage.prefs)).finish,'gong');
   assert.ok(await page.locator('#removeSound').isHidden());
   await page.locator('#soundFile').setInputFiles({name:'my-bell.wav',mimeType:'audio/wav',buffer:toneWav()});
@@ -633,6 +634,313 @@ async function checkSounds(browser,url) {
   assert.ok(await phone.locator('#soundCustom').isHidden());
   assert.match(await phone.locator('#soundNote').textContent(),/スマホの終了音は内蔵の音/);
   await phone.waitForFunction(()=>JSON.parse(localStorage.prefs).finish==='chime');
+  await phone.close();
+}
+// Records, before the page loads, which sound buffers start, are told to stop (at: a stop booked for a later time on
+// the audio clock) and actually end, by their length in samples.
+function recordAudio() {
+  window.audioLog=[];
+  const {start,stop}=AudioBufferSourceNode.prototype;
+  AudioBufferSourceNode.prototype.start=function(...args) {
+    const length=this.buffer?.length??0;
+    audioLog.push({start:length});
+    this.addEventListener('ended',()=>audioLog.push({ended:length}));
+    return start.apply(this,args);
+  };
+  AudioBufferSourceNode.prototype.stop=function(...args) {
+    audioLog.push({stop:this.buffer?.length??0,at:args.length?args[0]:null});
+    return stop.apply(this,args);
+  };
+}
+// Sample counts of the built-in sounds and of the noise as this page decodes them, at the same rate as the app.
+function soundLengths(page) {
+  return page.evaluate(async names=>{
+    const context=new AudioContext(), lengths={};
+    for (const name of names) lengths[name]=(await context.decodeAudioData(await (await fetch('sounds/'+name+'.wav')).arrayBuffer())).length;
+    lengths.noise=context.sampleRate*4;
+    await context.close();
+    return lengths;
+  },['chime','bell','marimba','digital','gong','harp']);
+}
+const audioLog=page=>page.evaluate(()=>audioLog);
+const starts=async page=>(await audioLog(page)).filter(entry=>'start' in entry).map(entry=>entry.start);
+const clearAudio=page=>page.evaluate(()=>{audioLog.length=0;});
+const waitStart=(page,length)=>page.waitForFunction(length=>audioLog.some(entry=>entry.start===length),length);
+const waitStop=(page,length)=>page.waitForFunction(length=>audioLog.some(entry=>entry.stop===length&&entry.at===null),length);
+const waitEnded=(page,length)=>page.waitForFunction(length=>audioLog.some(entry=>entry.ended===length),length);
+// Gives sounds that are still loading time to finish, before checking that nothing more started.
+const settle=page=>page.evaluate(()=>new Promise(done=>setTimeout(done,300)));
+// Two choices in the list in one go, so the second comes while the first sound still loads.
+const chooseTwice=(page,first,second)=>page.evaluate(values=>{
+  const select=document.getElementById('finish');
+  for (const value of values) {select.value=value;select.dispatchEvent(new Event('input',{bubbles:true}));}
+},[first,second]);
+// 1.8.1: choosing an end sound in the list plays it at once. The preview button is unchanged: it plays the chosen
+// sound, or stops it while it plays.
+async function checkSoundChoicePlays(browser,url) {
+  const page=await browser.newPage({viewport:{width:1120,height:820}});
+  page.setDefaultTimeout(5000);
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.addInitScript(recordAudio);
+  await page.goto(url);
+  const lengths=await soundLengths(page);
+  assert.equal(new Set(Object.values(lengths)).size,7,'each sound and the noise can be told apart by length');
+  await page.locator('[data-action=sound]').first().click();
+  const finish=page.locator('#finish');
+  const chosen=()=>page.evaluate(()=>JSON.parse(localStorage.prefs).finish);
+  await finish.selectOption('bell');
+  await waitStart(page,lengths.bell);
+  assert.equal(await chosen(),'bell');
+  // Another choice stops the sound that plays and plays the new one.
+  await clearAudio(page);
+  await finish.selectOption('gong');
+  await waitStart(page,lengths.gong);
+  assert.ok((await audioLog(page)).some(entry=>entry.stop===lengths.bell));
+  // "Mute" stops it and plays nothing.
+  await clearAudio(page);
+  await finish.selectOption('mute');
+  await waitStop(page,lengths.gong);
+  await settle(page);
+  assert.deepEqual(await starts(page),[]);
+  // Right after a choice the preview button stops the sound; pressed again it plays the chosen sound.
+  await finish.selectOption('bell');
+  await waitStart(page,lengths.bell);
+  await clearAudio(page);
+  const preview=page.locator('[data-action=preview]');
+  await preview.click();
+  await waitStop(page,lengths.bell);
+  assert.deepEqual(await starts(page),[]);
+  await preview.click();
+  await waitStart(page,lengths.bell);
+  // A second choice made while the first sound loads wins. The gong is loaded already, so without that check its
+  // start would come after "mute".
+  await clearAudio(page);
+  await chooseTwice(page,'gong','mute');
+  await settle(page);
+  assert.deepEqual(await starts(page),[]);
+  assert.equal(await chosen(),'mute');
+  // A sound of one's own plays when chosen, and also gives way to a second choice.
+  await clearAudio(page);
+  await page.locator('#soundFile').setInputFiles({name:'my-tone.wav',mimeType:'audio/wav',buffer:toneWav()});
+  const known=Object.values(lengths);
+  await page.waitForFunction(known=>audioLog.some(entry=>'start' in entry&&!known.includes(entry.start)),known);
+  const own=await chosen(), ownLength=(await starts(page)).find(length=>!known.includes(length));
+  assert.ok(own.startsWith('custom:'));
+  await finish.selectOption('chime');
+  await waitStart(page,lengths.chime);
+  await clearAudio(page);
+  await finish.selectOption(own);
+  await waitStart(page,ownLength);
+  await clearAudio(page);
+  await chooseTwice(page,own,'bell');
+  await waitStart(page,lengths.bell);
+  await settle(page);
+  assert.deepEqual(await starts(page),[lengths.bell]);
+  // A sound of one's own that is gone, chosen just before another sound, neither plays the chime nor replaces
+  // the later choice.
+  await page.reload();
+  await page.locator('[data-action=sound]').first().click();
+  await finish.locator('optgroup option').waitFor({state:'attached'});
+  await page.evaluate(()=>new Promise((done,fail)=>{
+    const open=indexedDB.open('todo-timer-sounds',1);
+    open.onsuccess=()=>{
+      const transaction=open.result.transaction('sounds','readwrite');
+      transaction.objectStore('sounds').clear();
+      transaction.oncomplete=()=>{open.result.close();done();};
+      transaction.onerror=()=>fail(transaction.error);
+    };
+    open.onerror=()=>fail(open.error);
+  }));
+  await chooseTwice(page,own,'bell');
+  await waitStart(page,lengths.bell);
+  await settle(page);
+  assert.deepEqual(await starts(page),[lengths.bell]);
+  assert.equal(await chosen(),'bell');
+  assert.deepEqual(errors,[]);
+  await page.close();
+  // On Android the list holds only the built-in sounds, and a choice plays the same way.
+  const phone=await browser.newPage({viewport:{width:390,height:820}});
+  await phone.addInitScript(recordAudio);
+  await phone.addInitScript(()=>{
+    window.TodoAndroid={send(raw) {
+      const call=JSON.parse(raw);
+      const result=call.name==='status'?{platform:'android',notifications:true,exact:true}:{};
+      setTimeout(()=>window.todoNativeReply({id:call.id,result}));
+    }};
+  });
+  await phone.goto(url);
+  await phone.locator('[data-action=sound]').first().click();
+  await phone.locator('#finish').selectOption('harp');
+  await waitStart(phone,lengths.harp);
+  await phone.close();
+}
+// 1.8.1: noise that is switched on plays only while the timer runs. It stops on pause, on reset and at the end, and
+// comes back when the timer resumes. In the sound screen it can be heard while being set, until the screen closes.
+async function checkNoiseFollowsTimer(browser,url) {
+  const page=await browser.newPage({viewport:{width:1120,height:820},hasTouch:true});
+  page.setDefaultTimeout(6000);
+  await page.addInitScript(recordAudio);
+  // Switched on in an earlier run of the app.
+  await page.addInitScript(()=>{
+    if (sessionStorage.seeded) return;
+    sessionStorage.seeded='1';
+    localStorage.setItem('prefs',JSON.stringify({whiteOn:true,whiteVol:60}));
+  });
+  await page.goto(url);
+  const {noise}=await soundLengths(page);
+  const noiseStarts=async()=>(await starts(page)).filter(length=>length===noise).length;
+  const timer=()=>page.evaluate(()=>JSON.parse(localStorage.timer||'{"mode":"ready"}'));
+  // Nothing runs: no noise, also not when the sound screen only opens.
+  await settle(page);
+  assert.equal(await noiseStarts(),0);
+  await page.locator('[data-action=sound]').first().click();
+  assert.ok(await page.locator('#whiteOn').isChecked());
+  await settle(page);
+  assert.equal(await noiseStarts(),0);
+  // Set in the sound screen, it can be heard; closing the screen stops it.
+  await page.locator('#whiteOn').uncheck();
+  await page.locator('#whiteOn').check();
+  await waitStart(page,noise);
+  await clearAudio(page);
+  await page.keyboard.press('Escape');
+  await waitEnded(page,noise);
+  // The timer starts it, with a stop booked on the audio clock at the timer's end (in case the page is held back).
+  await clearAudio(page);
+  await page.locator('#quickFive').click();
+  await waitStart(page,noise);
+  const booked=await page.evaluate(length=>audioLog.find(entry=>entry.stop===length&&entry.at!==null),noise);
+  assert.ok(booked,'a stop is booked at the end');
+  // Pause stops it, resume brings it back, reset stops it.
+  await clearAudio(page);
+  await page.locator('#toggle').click();
+  await waitEnded(page,noise);
+  assert.equal((await timer()).mode,'paused');
+  await clearAudio(page);
+  await page.locator('#toggle').click();
+  await waitStart(page,noise);
+  // A running timer brought back by reloading the page brings its noise back too. The browser holds the audio until
+  // the page is touched again; the first tap of a finger anywhere starts the noise afresh, with its end booked again.
+  await page.reload();
+  await waitStart(page,noise);
+  await clearAudio(page);
+  const corner=await page.locator('#timerPage').boundingBox();
+  await page.touchscreen.tap(corner.x+2,corner.y+2);
+  await waitStart(page,noise);
+  assert.ok(await page.evaluate(length=>audioLog.some(entry=>entry.stop===length&&entry.at!==null),noise),'the end is booked again');
+  await clearAudio(page);
+  await page.locator('#reset').click();
+  await waitEnded(page,noise);
+  // A short timer: the noise ends with it.
+  await page.locator('#time').click({position:{x:5,y:5}});
+  await page.locator('#editMinutes').fill('0');
+  await page.locator('#editSeconds').fill('2');
+  await clearAudio(page);
+  await page.locator('#editSeconds').press('Enter');
+  await waitStart(page,noise);
+  await page.waitForFunction(()=>JSON.parse(localStorage.timer).mode==='done');
+  await waitEnded(page,noise);
+  await settle(page);
+  assert.equal(await noiseStarts(),1,'nothing starts it again after the end');
+  await page.close();
+}
+// 1.8.1: the browser extension holds the listed sites whenever the timer runs, also without a task chosen.
+async function checkSiteHoldWithoutTask(browser,url) {
+  const page=await browser.newPage({viewport:{width:390,height:820}});
+  page.setDefaultTimeout(5000);
+  await page.addInitScript(()=>{
+    localStorage.setItem('prefs',JSON.stringify({hosts:['example.com']}));
+    window.focusCalls=[];
+    window.TodoAndroid={send(raw) {
+      const call=JSON.parse(raw);
+      if (call.name==='focus') focusCalls.push(call.value);
+      const result=call.name==='status'?{platform:'android',notifications:true,exact:true}:{};
+      setTimeout(()=>window.todoNativeReply({id:call.id,result}));
+    }};
+  });
+  await page.goto(url);
+  await page.locator('#quickFive').click();
+  await page.waitForFunction(()=>focusCalls.at(-1)?.end>Date.now());
+  assert.deepEqual(await page.evaluate(()=>focusCalls.at(-1).hosts),['example.com']);
+  await page.locator('#toggle').click();
+  await page.waitForFunction(()=>focusCalls.at(-1)?.end===0);
+  await page.close();
+}
+// 1.8.1: a theme chosen in the settings shows at once. Saving keeps it; closing without saving brings back the saved one.
+async function checkThemePreview(browser,url) {
+  const page=await browser.newPage({viewport:{width:1120,height:820},colorScheme:'light'});
+  page.setDefaultTimeout(5000);
+  await page.goto(url);
+  const shown=value=>page.waitForFunction(value=>document.documentElement.dataset.theme===value,value);
+  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.prefs||'{}').theme??'system');
+  const theme=page.locator('[name=theme]');
+  const open=()=>page.locator('.topbar [data-action=settings]').click();
+  await shown('light');
+  await open();
+  await theme.selectOption('dark');
+  await shown('dark');
+  assert.equal(await saved(),'system');
+  await page.locator('#editor [data-action=close]').click();
+  await shown('light');
+  await open();
+  await theme.selectOption('dark');
+  await shown('dark');
+  await page.keyboard.press('Escape');
+  await shown('light');
+  await open();
+  await theme.selectOption('dark');
+  await page.locator('#saveButton').click();
+  await shown('dark');
+  assert.equal(await saved(),'dark');
+  await open();
+  assert.equal(await theme.inputValue(),'dark');
+  await theme.selectOption('light');
+  await shown('light');
+  // A previewed "match the system" follows the system's setting.
+  await theme.selectOption('system');
+  await shown('light');
+  await page.emulateMedia({colorScheme:'dark'});
+  await shown('dark');
+  await page.emulateMedia({colorScheme:'light'});
+  await shown('light');
+  await page.locator('#editor [data-action=close]').click();
+  await shown('dark');
+  assert.equal(await saved(),'dark');
+  await page.close();
+  // Android colours its bars from the theme too: the preview reaches it, and closing puts the saved theme back.
+  // The phone is connected to a sync server here, so the settings can also turn into another view (AI connections).
+  const phone=await browser.newPage({viewport:{width:390,height:820},colorScheme:'light'});
+  await phone.addInitScript(()=>{
+    window.themeCalls=[];
+    window.TodoAndroid={send(raw) {
+      const call=JSON.parse(raw);
+      if (call.name==='theme') themeCalls.push(call.value.dark);
+      const reply={id:call.id,result:{}};
+      if (call.name==='status') reply.result={platform:'android',notifications:true,exact:true,connected:true,origin:'https://sync.test'};
+      else if (call.name==='api') {
+        if (call.value.route==='mcp/keys') reply.result={keys:[]};
+        else {delete reply.result;reply.error='offline';}
+      }
+      setTimeout(()=>window.todoNativeReply(reply));
+    }};
+  });
+  await phone.goto(url);
+  const phoneShown=value=>phone.waitForFunction(value=>document.documentElement.dataset.theme===value,value);
+  await phone.locator('.topbar [data-action=settings]').click();
+  await phone.locator('[name=theme]').selectOption('dark');
+  await phone.waitForFunction(()=>themeCalls.at(-1)===true);
+  await phoneShown('dark');
+  await phone.locator('#editor [data-action=close]').click();
+  await phone.waitForFunction(()=>themeCalls.at(-1)===false);
+  await phoneShown('light');
+  // Turning from the settings to another view ends the preview as well.
+  await phone.locator('.topbar [data-action=settings]').click();
+  await phone.locator('[name=theme]').selectOption('dark');
+  await phoneShown('dark');
+  await phone.locator('#editor [data-action=mcpKeys]').click();
+  await phone.locator('#dialogTitle').filter({hasText:'MCP'}).waitFor();
+  await phoneShown('light');
+  assert.equal(await phone.evaluate(()=>themeCalls.at(-1)),false);
   await phone.close();
 }
 // Turning the idle dial and letting go starts the timer; a tap only sets the time, and the start can be undone.
@@ -769,6 +1077,10 @@ async function main() {
     await checkIntervalRoutines(browser,'http://127.0.0.1:'+assets.address().port);
     await checkDepartures(browser,'http://127.0.0.1:'+assets.address().port);
     await checkSounds(browser,'http://127.0.0.1:'+assets.address().port);
+    await checkSoundChoicePlays(browser,'http://127.0.0.1:'+assets.address().port);
+    await checkNoiseFollowsTimer(browser,'http://127.0.0.1:'+assets.address().port);
+    await checkSiteHoldWithoutTask(browser,'http://127.0.0.1:'+assets.address().port);
+    await checkThemePreview(browser,'http://127.0.0.1:'+assets.address().port);
     await checkDialStart(browser,'http://127.0.0.1:'+assets.address().port);
     await checkTypedTimeAndStep(browser,'http://127.0.0.1:'+assets.address().port);
     await checkScrollBarLayout('http://127.0.0.1:'+assets.address().port);

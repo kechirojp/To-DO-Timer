@@ -2,7 +2,7 @@ import {emptyTimer,timerStart,timerPause,timerResume,timerRemaining,dialSeconds,
 import {api,native} from './device.mjs';
 import {dateForPreset,composeDue,dueSortKey,splitDue} from './task-due.mjs';
 import {locales,supportsLocale,translate} from './i18n.mjs';
-import {enableAudio,noise,finishSound,stopFinish,finishPlaying,isBuiltIn,listSounds,addSound,removeSound,restoreSound,SoundError,SOUND_LIMITS,BUILT_IN_SOUNDS,CUSTOM_PREFIX} from './audio.mjs';
+import {enableAudio,resumeAudio,noise,finishSound,stopFinish,finishPlaying,isBuiltIn,listSounds,addSound,removeSound,restoreSound,SoundError,SOUND_LIMITS,BUILT_IN_SOUNDS,CUSTOM_PREFIX} from './audio.mjs';
 
 const byId=id=>document.getElementById(id);
 const token=()=>crypto.randomUUID().replaceAll('-','');
@@ -219,7 +219,8 @@ function timerEffects() {
   // and it does not count as focus so that alert is never held back.
   const leaving=!!state.timer.departure;
   const focused=!leaving && !!selectedTask() && !!end;
-  void native('focus',{end:focused?end:0,hosts:state.prefs.hosts}).catch(()=>{});
+  // The browser extension holds the listed sites whenever the timer runs, with or without a task (1.8.1).
+  void native('focus',{end:leaving?0:end,hosts:state.prefs.hosts}).catch(()=>{});
   // The words of the end notification (Windows and Android) are passed in the page language.
   void native('timer',{end:leaving?0:end,focused,sound:nativeSound(state.prefs.finish),title:t('timerEndTitle'),
     body:focused?t('timerEndTask',{title:selectedTask().data.title}):t('timerEndBody'),channel:t('timerChannel')}).catch(()=>{});
@@ -231,6 +232,7 @@ function setTimer(timer) {
   state.timer=timer;
   store('timer',timer);
   timerEffects();
+  syncNoise();
   updateTimer();
   renderFocusRegion();
   if (state.tab==='timer') renderHome();
@@ -250,6 +252,9 @@ function finishTimer(end) {
   const timer=state.timer;
   state.timer={...timer,mode:'done',remaining:0,end:0,runSince:0,worked:runTime(timer,end),finishedAt:end};
   store('timer',state.timer);
+  // The end of the timer ends the noise, even if it was being set in the sound screen.
+  noisePreview=false;
+  syncNoise();
   if (state.device.platform!=='android'||!state.device.notifications||!state.device.exact)
     playFinish();
   showToast(t(timer.departure?'leaveNow':'timerEnded'));
@@ -337,6 +342,7 @@ function checkDepartureStart() {
     departure:departureFields(due),previous:keptTimer(now),finishedAt:due.leave};
   store('timer',state.timer);
   timerEffects();
+  syncNoise();
   // Android already sounds the departure alert itself at this time.
   if (state.device.platform!=='android'||!state.device.notifications||!state.device.exact) playFinish();
   showToast(t('leaveNow'));
@@ -382,12 +388,20 @@ function departureMarkup(now=stamp()) {
     '<span>'+escape(item.title+' · '+t('startsAt',{time:timeFormat.format(item.start)}))+'</span><span class="departure-status">'+escape(status)+'</span></p>'+
     '<div class="focus-actions">'+actions+'</div></div>';
 }
-function activateSound() {
-  enableAudio();
-  for (const kind of ['white','brown']) noise(kind,state.prefs[kind+'On'],state.prefs[kind+'Vol']);
+function activateSound() {enableAudio();}
+// Noise that is switched on plays only while the timer runs, with a stop booked at the timer's end on the audio
+// clock (the page may be held back in the background). It can also be heard while it is set in the sound screen
+// (noisePreview), until the screen closes or the timer ends.
+let noisePreview=false;
+function syncNoise() {
+  const running=state.timer.mode==='running';
+  const previewing=noisePreview&&byId('soundDialog').open;
+  for (const kind of ['white','brown'])
+    noise(kind,state.prefs[kind+'On']&&(running||previewing),state.prefs[kind+'Vol'],running?state.timer.end:0);
 }
 function playFinish() {
-  void finishSound(soundChoice()).then(found=>{if (!found) soundMissing();});
+  // When even the fallback chime cannot play (no audio on this device), there is nothing more to try.
+  void finishSound(soundChoice()).catch(()=>true).then(found=>{if (!found) soundMissing();});
 }
 // The sound dialog is modal, so its messages and its undo are shown inside it rather than on the page behind.
 let soundUndo=null;
@@ -477,13 +491,23 @@ async function deleteSelectedSound() {
 function colorToken(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
+// A theme chosen in the settings shows at once without being saved (themePreview). Saving keeps it; closing the
+// settings, or the dialog turning to another view, goes back to the saved theme.
+let themePreview=null;
+const shownTheme=()=>themePreview??state.prefs.theme;
 function applyTheme() {
-  const dark=state.prefs.theme==='dark'||(state.prefs.theme==='system'&&(state.device.systemDark??systemDark.matches));
+  const theme=shownTheme();
+  const dark=theme==='dark'||(theme==='system'&&(state.device.systemDark??systemDark.matches));
   document.documentElement.dataset.theme=dark?'dark':'light';
   void native('theme',{dark}).catch(()=>{});
   updateTimer();
 }
-systemDark.addEventListener('change',()=>{if (state.prefs.theme==='system') applyTheme();});
+function endThemePreview() {
+  if (themePreview===null) return;
+  themePreview=null;
+  applyTheme();
+}
+systemDark.addEventListener('change',()=>{if (shownTheme()==='system') applyTheme();});
 
 function draw(remaining) {
   const canvas=byId('dial');
@@ -993,6 +1017,7 @@ const select=(name,options,current)=>'<select name="'+name+'">'+options.map(([va
   '<option value="'+escape(value)+'" '+(value===current?'selected':'')+'>'+escape(label)+'</option>').join('')+'</select>';
 let onSave,dialogAnchor;
 function edit(title,html,save,label=t('save')) {
+  endThemePreview();
   const dialog=byId('dialog');
   dialog.dataset.kind='editor';
   byId('dialogTitle').textContent=title;
@@ -1348,6 +1373,7 @@ async function settings(withCalendars=false) {
       accept(await api('calendar',{id:data.get('calendar')}));
       render();
     }
+    themePreview=null;
     state.prefs.theme=data.get('theme');
     const locale=data.get('locale');
     if (supportsLocale(locale)) state.prefs.locale=locale;
@@ -1625,6 +1651,8 @@ byId('soundFile').addEventListener('change',event=>{
 byId('soundDialog').addEventListener('close',()=>{
   clearSoundMessage();
   stopFinish();
+  noisePreview=false;
+  syncNoise();
   const trigger=document.querySelector('[data-action=sound]');
   trigger.setAttribute('aria-expanded','false');
   trigger.focus({preventScroll:true});
@@ -1635,12 +1663,17 @@ byId('durationPreset').addEventListener('change',event=>{
     setRemainingSeconds(seconds);
 });
 byId('editor').addEventListener('change',event=>{
+  if (event.target.name==='theme'&&byId('dialog').dataset.kind==='settings'&&['system','light','dark'].includes(event.target.value)) {
+    themePreview=event.target.value;
+    applyTheme();
+  }
   if (event.target.name==='duePreset') updateDeadlineControls();
   if (event.target.name==='repeat') updateRepeatFields();
   if (['every','auto'].includes(event.target.name)) updateRoutineFields();
 });
 byId('editor').addEventListener('input',()=>updateDeparturePreview());
 byId('dialog').addEventListener('close',()=>{
+  endThemePreview();
   restoreAnchor(dialogAnchor);dialogAnchor=null;
   if (byId('dialog').dataset.kind==='mcp-issued') byId('fields').replaceChildren();
 });
@@ -1892,12 +1925,17 @@ document.addEventListener('input',event=>{
   if (id==='finish') {
     state.prefs.finish=event.target.value;savePrefs();timerEffects();
     byId('removeSound').hidden=!state.prefs.finish.startsWith(CUSTOM_PREFIX);
+    // A sound chosen in the list plays at once ("mute" just stops the one that plays). Only a person's choice
+    // fires input; the list being rebuilt, "undo" and a change of language set the value without playing.
+    playFinish();
   }
   if (/^(white|brown)(On|Vol)$/.test(id)) {
     state.prefs[id]=id.endsWith('On')?event.target.checked:Number(event.target.value);
     const kind=id.slice(0,-(id.endsWith('On')?2:3));
     byId(kind+'Vol').disabled=!state.prefs[kind+'On'];
-    noise(kind,state.prefs[kind+'On'],state.prefs[kind+'Vol']);savePrefs();
+    // Set in the sound screen, the noise can be heard there even when no timer runs.
+    noisePreview=true;
+    activateSound();syncNoise();savePrefs();
   }
 });
 function alarmHeading(kind) {
@@ -1934,7 +1972,7 @@ function windowsAlerts() {
 }
 async function resume() {
   await refreshDevice();
-  if (state.prefs.theme==='system') applyTheme();
+  if (shownTheme()==='system') applyTheme();
   updateTimer();
   checkDepartureStart();
   updateLocalAlarms();
@@ -1969,6 +2007,28 @@ applyTheme();
 if (state.prefs.pinned&&state.device.platform==='windows') await native('pin',{enabled:true});
 updateTimer();
 timerEffects();
+// A timer still running from before the page was loaded again (Android may rebuild the app) brings its noise back.
+// Browsers hold audio until the page is first touched; see wakeAudio.
+syncNoise();
+// On the first touch or key press that lets audio out, the noise is started afresh, so it is heard and its stop at
+// the timer's end is booked again on the audio clock, which does not move while audio is held. Browsers count a
+// mouse button going down, a finger lifting (pointerup or touchend) and most keys; a finger going down does not.
+// The watch ends only once audio really runs, so a touch that does not count is not used up.
+const wakeEvents=['pointerdown','pointerup','touchend','keydown'];
+let audioAwake=false;
+function wakeAudio(event) {
+  if (audioAwake) return;
+  if (event.type==='pointerdown'&&event.pointerType!=='mouse') return;
+  if (event.type==='pointerup'&&event.pointerType==='mouse') return;
+  void resumeAudio().then(running=>{
+    if (!running||audioAwake) return;
+    audioAwake=true;
+    for (const type of wakeEvents) document.removeEventListener(type,wakeAudio,{capture:true});
+    for (const kind of ['white','brown']) noise(kind,false);
+    syncNoise();
+  });
+}
+for (const type of wakeEvents) document.addEventListener(type,wakeAudio,{capture:true});
 render();
 moveNoteToTasks();
 updateLocalAlarms();
