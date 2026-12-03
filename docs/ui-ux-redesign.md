@@ -4,7 +4,7 @@
 
 ## 1. 結論
 
-机上の視覚タイマーを使いながら Windows で作業し、外出時に moto g66j 5G を使う人を対象とする。Windows では最前面に固定した小窓でも残り時間を読み取り、スマホでは片手で作業を追加できることを優先する。前提は承認済み要件の記載に従う。プロジェクト参照表の概要欄は空欄のため、端末や利用者を追加で仮定していない。 [要件定義](../.ai-architect/project-context.md) · [プロジェクト参照表](../PROJECT_REFERENCE.md)
+机上の視覚タイマーを使いながら Windows で作業し、外出時に moto g66j 5G を使う人を対象とする。Windows では最前面に固定した小窓でも残り時間を読み取り、スマホでは片手で作業を追加できることを優先する。前提は承認済み要件の記載に従い、端末や利用者を追加で仮定していない。 [要件定義](../.ai-architect/project-context.md#利用者と動作環境)
 
 タスクは名前だけで保存できる。期限はプルダウンと日付選択に置き、次の一手と時刻指定は詳細から開く。タイマー画面では盤面と残り時間を大きく見せ、開始・一時停止を最も見つけやすい位置に置く。
 
@@ -28,7 +28,7 @@
 
 ## 5. 根拠
 
-- `ui-ux-pro-max` の製品・スタイル・文字・配色・操作・画面配置の検索では、作業用アプリには平坦な面と明確な優先順位が推奨された。フォームでは入力とラベルの対応、保存の反応、異なる画面幅での確認が挙げられた。今回は承認済みの薄い境界線、控えめな橙、黒系の主操作を引き継いだ。 [スキル](../.github/skills/ui-ux-pro-max/SKILL.md) · [画面デザイン](../DESIGN.md)
+- 画面の設計指針を検索する道具 `ui-ux-pro-max`（公開されているものを手元で日本語にして使った。このリポジトリには含めていない）で、製品・スタイル・文字・配色・操作・画面配置を検索した。作業用アプリには平坦な面と明確な優先順位が推奨された。フォームでは入力とラベルの対応、保存の反応、異なる画面幅での確認が挙げられた。今回は承認済みの薄い境界線、控えめな橙、黒系の主操作を引き継いだ。 [ui-ux-pro-max の公開元](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) · [画面デザイン](../DESIGN.md)
 - 必要な情報だけを求め、任意項目を識別できるようにするため、タスク名を初期入力に置く。日付だけを指定したい場面には、端末が提供する日付選択を使う。 [GOV.UK の質問画面設計](https://design-system.service.gov.uk/patterns/question-pages/) · [Apple の日付選択ガイド](https://developer.apple.com/design/human-interface-guidelines/pickers)
 - 幅320ピクセルを基準に横スクロールや操作の重なりを確認し、縦の余裕も盤面のサイズに反映する。配色は部品ごとの用途を共通化し、ライトとダークで同じ操作の優先順位を保つ。 [W3C の画面再配置基準](https://www.w3.org/WAI/WCAG22/Understanding/reflow) · [Apple の画面配置ガイド](https://developer.apple.com/design/human-interface-guidelines/layout) · [Microsoft Fluent 2 のデザイン変数](https://fluent2.microsoft.design/design-tokens/)
 - 繁体字と簡体字は、翻訳の識別と読み上げに使う言語タグで区別する。 [W3C の言語タグ](https://www.w3.org/International/articles/language-tags/)

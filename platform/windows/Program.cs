@@ -152,7 +152,7 @@ internal sealed class TimerWindow : Form
     private System.Windows.Forms.Timer? pinWatch;
 
     // WORKAROUND(topmost-applicationicon): since the executable carries its own icon (ApplicationIcon), TopMost alone
-    // often left the window without the always-on-top style right after start (1.8.0 testing, see ERROR_KNOWLEDGE_BASE.md).
+    // often left the window without the always-on-top style right after start (found in 1.8.0 testing).
     // The style is also set directly and checked for ten seconds. Windows can still ignore it for a window in the
     // background; Activated puts it back once the window is used.
     // Clears the always-on-top style and sets it again, which is what took effect (see SetPinned).
