@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>To DO Timer</AssemblyName>
+    <ApplicationIcon>app-icon.ico</ApplicationIcon>
+    <Version>1.8.0</Version>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4191.47" />
+    <Content Include="../../ui/*.mjs;../../ui/*.html;../../ui/*.css;../../ui/app-icon.svg" Link="ui/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../ui/sounds/*.wav" Link="ui/sounds/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The Chrome and Edge extension, opened from the settings for the person to load into the browser. -->
+    <Content Include="../../browser/*" Link="browser/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="TodoTimer.AppIcon.ico" />
+    <Compile Include="../DeviceApi.cs" Link="DeviceApi.cs" />
+    <Compile Include="../UiBridge.cs" Link="UiBridge.cs" />
+  </ItemGroup>
+  <Target Name="ExcludeUnusedWebView2Wpf" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+</Project>

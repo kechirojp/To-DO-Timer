@@ -1,0 +1,9 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+  <background>
+    <shape>
+      <solid android:color="#221D1E" />
+    </shape>
+  </background>
+  <foreground android:drawable="@drawable/timer_icon_foreground" />
+  <monochrome android:drawable="@drawable/timer_icon_foreground" />
+</adaptive-icon>

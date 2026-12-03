@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>To DO Timer</title>
+  <link rel="icon" type="image/svg+xml" href="app-icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand"><img class="brand-mark" src="app-icon.svg" alt="" width="25" height="25"><span>To DO Timer</span></div>
+      <button type="button" class="ghost" id="backToTimer" data-action="backToTimer" data-text="backToTimer" hidden>タイマーに戻る</button>
+      <button type="button" class="icon-button" data-action="settings" data-label="settings" aria-label="設定" title="設定"><span class="settings-icon" aria-hidden="true"></span></button>
+    </div>
+  </header>
+  <main>
+    <section id="timerPage" aria-labelledby="timerTitle">
+      <div class="heading">
+        <div><p class="date" id="date"></p><h1 id="timerTitle" data-text="focusHeading">作業に集中</h1></div>
+        <button class="ghost pin-button" id="pin" data-action="pin" aria-pressed="false" hidden>最前面に固定</button>
+      </div>
+      <div class="grid workspace">
+          <div class="glance" id="homeGlance">
+            <button type="button" data-action="homeJump" data-id="tasks"><strong data-text="todo">To Do</strong><span id="glanceTasks"></span></button>
+            <button type="button" data-action="homeJump" data-id="events"><strong data-text="schedule">今日の予定</strong><span id="glanceEvents"></span></button>
+            <button type="button" data-action="homeJump" data-id="routines"><strong data-text="todaysRoutines">今日のルーチン</strong><span id="glanceRoutines"></span></button>
+          </div>
+        <article class="panel clock-panel" aria-label="集中タイマー" data-label="focusTimer">
+          <div id="focusContent" hidden></div>
+          <div class="clock-rail">
+          <div class="duration-bar">
+            <div class="quick-start" id="quickStart" role="group" data-label="quickStart" aria-label="すぐに開始">
+              <select id="durationPreset" data-label="quickDuration" aria-label="すぐに始める時間"></select>
+              <button type="button" id="quickFive" data-action="five" data-text="quickAction">だけやる</button>
+            </div>
+            <button type="button" id="toggle" class="primary" data-action="toggle" hidden>一時停止</button>
+            <button type="button" id="reset" class="ghost" data-action="reset" data-text="reset" hidden>リセット</button>
+          </div>
+          <div class="clock-head">
+            <div class="state" id="clockMode"><span aria-hidden="true"></span><span id="timerState">開始できます</span></div>
+            <label class="dial-sizing"><span data-text="dialSize">盤面サイズ</span><input type="range" id="dialSize" min="50" max="100" step="5" value="90"><output id="dialScale" for="dialSize">90%</output></label>
+            <button type="button" class="plain" data-action="sound" aria-haspopup="dialog" aria-controls="soundDialog" aria-expanded="false" data-text="sound">サウンド</button>
+            <button class="plain" data-action="appearance" data-text="customize">盤面の設定</button>
+          </div>
+          </div>
+
+          <div class="dial-space"><div class="dial">
+            <canvas id="dial" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="5999" aria-valuenow="300" aria-label="残り時間の円盤。回して離すと始まります。矢印キーで時間を変え、Enter で開始" data-label="dialHelp"></canvas>
+            <div class="time" id="time" role="button" tabindex="0" aria-label="残り時間。押すと入力できます">05:00</div>
+          </div></div>
+        </article>
+        <div id="homeLists" class="planner"></div>
+
+      </div>
+    </section>
+    <section id="listPage" aria-labelledby="listTitle" hidden>
+      <div class="heading"><div><p class="date" id="listDate"></p><h1 id="listTitle" tabindex="-1"></h1></div><button type="button" class="primary" id="newButton"></button></div>
+      <div class="panel list-panel row" id="dateFilter" hidden>
+        <label><span data-text="viewDate">表示する日</span> <input type="date" id="dayPicker"></label>
+        <button type="button" class="ghost" data-action="dateToday" data-text="backToday">今日に戻る</button>
+      </div>
+      <div id="list"></div>
+    </section>
+    <section class="notice panel" id="notices" aria-label="アプリからの通知" data-label="notices" hidden></section>
+    <footer><span id="syncState" role="status">端末内で保存</span><button type="button" class="plain" data-action="settings" data-text="syncSettings">通知・同期の設定</button></footer>
+  </main>
+  <dialog id="soundDialog" aria-labelledby="soundTitle">
+    <div class="dialog-head"><h2 id="soundTitle" data-text="sound">サウンド</h2><button type="button" class="icon-button" data-action="closeSound" data-label="close" aria-label="閉じる">×</button></div>
+            <div class="sound-body">
+              <label class="sound-label" for="finish" data-text="finishSound">終了音</label>
+              <div class="inline"><select id="finish" aria-describedby="soundNote"><option value="chime">チャイム</option></select><button class="ghost" data-action="preview" data-text="preview">試聴</button></div>
+              <div class="sound-custom" id="soundCustom">
+                <input type="file" id="soundFile" accept="audio/*" hidden>
+                <button type="button" class="plain" data-action="addSound" data-text="addSound">音を追加</button>
+                <button type="button" class="plain" id="removeSound" data-action="removeSound" data-text="removeSound" hidden>この音を消す</button>
+              </div>
+              <p class="subtle sound-note" id="soundNote"></p>
+              <div class="sound-status" id="soundStatusRow" hidden><span id="soundStatus" role="status"></span><button type="button" class="plain" id="soundUndo" data-action="soundUndo" data-text="undo" hidden>元に戻す</button></div>
+              <div class="noise-row">
+                <label><input type="checkbox" id="whiteOn"> <span data-text="whiteNoise">ホワイトノイズ</span></label>
+                <input type="range" id="whiteVol" min="0" max="100" aria-label="ホワイトノイズの音量" data-label="whiteVolume">
+              </div>
+              <div class="noise-row">
+                <label><input type="checkbox" id="brownOn"> <span data-text="brownNoise">ブラウンノイズ</span></label>
+                <input type="range" id="brownVol" min="0" max="100" aria-label="ブラウンノイズの音量" data-label="brownVolume">
+              </div>
+            </div>
+  </dialog>
+  <dialog id="dialog" aria-labelledby="dialogTitle">
+    <form id="editor">
+      <div class="dialog-head"><h2 id="dialogTitle"></h2><button class="icon-button" type="button" data-action="close" aria-label="閉じる" data-label="close">×</button></div>
+      <div id="fields"></div>
+      <p id="formError" role="alert" hidden></p>
+      <p id="formStatus" class="subtle" role="status" hidden></p>
+      <div class="dialog-actions"><button class="primary" id="saveButton">保存</button></div>
+    </form>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <div id="undoBar" hidden><span id="undoText" aria-live="polite"></span><button type="button" class="undo-button" data-action="undo" data-text="undo">元に戻す</button></div>
+</body>
+</html>

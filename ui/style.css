@@ -1,0 +1,417 @@
+:root {
+  color-scheme: light;
+  --canvas:#f5f5f5;
+  --paper:#ffffff;
+  --soft:#f5f5f5;
+  --field:#ffffff;
+  --ink:#0a0a0a;
+  --muted:#404040;
+  --line:#e5e5e5;
+  --control-line:#858585;
+  --button:#171717;
+  --button-ink:#ffffff;
+  --hover:#f5f5f5;
+  --accent:#7c2d12;
+  --accent-soft:#fbf3ed;
+  --danger:#a12a23;
+  --clock:#ffffff;
+  --clock-edge:#e5e5e5;
+  --clock-text:#171717;
+  --clock-muted:#404040;
+  --clock-line:#858585;
+  --clock-hover:#f5f5f5;
+  --clock-primary:#171717;
+  --clock-primary-ink:#ffffff;
+  --dial-face:#f5f5f5;
+  --dial-edge:#d4d4d4;
+  --dial-tick:#737373;
+  --dial-major:#404040;
+  --dial-center:#ffffff;
+  --dial-fill:#737373;
+  --ember:#ea580c;
+  --gutter:clamp(14px,4vw,56px);
+  /* Landscape timer: the column of controls beside the dial, and the narrowest the To Do lists may get beside it. */
+  --rail-w:16rem;
+  --rail-gap:clamp(14px,1.6vw,24px);
+  --lists-min:320px;
+  font:15px/1.5 Inter,"Segoe UI Variable","Segoe UI",Roboto,"Yu Gothic UI",system-ui,sans-serif;
+  color:var(--ink);
+  background:var(--canvas);
+}
+:root[data-theme="dark"] {
+  color-scheme:dark;
+  --canvas:#111111;
+  --paper:#1b1b1b;
+  --soft:#252525;
+  --field:#171717;
+  --ink:#f5f5f5;
+  --muted:#bdbdbd;
+  --line:#383838;
+  --control-line:#858585;
+  --button:#f5f5f5;
+  --button-ink:#171717;
+  --hover:#2b2b2b;
+  --accent:#fb923c;
+  --accent-soft:#34271f;
+  --danger:#ffb4a8;
+  --clock:#1b1b1b;
+  --clock-edge:#383838;
+  --clock-text:#f5f5f5;
+  --clock-muted:#bdbdbd;
+  --clock-line:#858585;
+  --clock-hover:#2b2b2b;
+  --clock-primary:#f5f5f5;
+  --clock-primary-ink:#171717;
+  --dial-face:#262626;
+  --dial-edge:#525252;
+  --dial-tick:#858585;
+  --dial-major:#d4d4d4;
+  --dial-center:#171717;
+  --dial-fill:#a3a3a3;
+}
+*,*::before,*::after {box-sizing:border-box}
+[hidden] {display:none!important}
+body {margin:0}
+button,input,select,textarea {font:inherit;color:inherit;min-width:0}
+button,summary {cursor:pointer}
+button:disabled {cursor:default;opacity:.57}
+:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+.topbar {background:var(--paper);border-bottom:1px solid var(--line)}
+.topbar-inner {max-width:1440px;margin:auto;padding:0 var(--gutter);min-height:54px;display:flex;align-items:center;gap:12px}
+.topbar-inner .icon-button {margin-inline-start:auto}
+.brand {display:flex;align-items:center;gap:10px;font-size:18px;font-weight:725;white-space:nowrap;letter-spacing:-.04em}
+.brand-mark {flex:none}
+.plain,.icon-button {border:0;background:transparent}
+.plain:hover,.icon-button:hover,.ghost:hover {background:var(--hover)}
+.icon-button {justify-self:end;display:inline-grid;place-items:center;min-width:44px;min-height:44px;border-radius:10px;font-size:1.62rem;line-height:1}
+.settings-icon {display:grid;place-items:center;width:18px;height:16px;border-block:1.5px solid currentColor;position:relative}
+.settings-icon::before,.settings-icon::after {content:"";position:absolute;width:6px;height:6px;border:1.5px solid currentColor;border-radius:50%;background:var(--paper)}
+.settings-icon::before {left:3px;top:-4px}
+.settings-icon::after {right:3px;bottom:-4px}
+main {max-width:1440px;margin:auto;padding:clamp(18px,3.6vh,44px) var(--gutter) 0}
+body:has(#timerPage:not([hidden])) :is(main,.topbar-inner) {max-width:none}
+.heading {display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:clamp(12px,2.4vh,24px)}
+h1,h2,p {margin:0}
+h1 {font-size:clamp(1.8rem,4.5vw,3.25rem);line-height:1.08;letter-spacing:-.055em;font-weight:720;overflow-wrap:anywhere}
+h2 {font-size:1.13rem;line-height:1.3;font-weight:675;letter-spacing:-.023em}
+.date {margin-bottom:5px;font-size:.83rem;font-weight:650;color:var(--muted)}
+.grid {display:grid;grid-template-columns:minmax(0,2.1fr) minmax(240px,1fr);align-items:start;gap:clamp(12px,2vw,26px)}
+.panel {background:var(--paper);border:1px solid var(--line);border-radius:12px;min-width:0}
+.clock-panel {
+  background:var(--clock);
+  color:var(--clock-text);border-color:var(--clock-edge);border-radius:12px;
+  padding:clamp(12px,1.8vw,24px);box-shadow:0 1px 2px #0000000d;
+  --control-line:var(--clock-line);--muted:var(--clock-muted);--hover:var(--clock-hover);
+}
+.clock-head {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.state {display:flex;align-items:center;gap:8px;font-weight:600;font-size:.82rem;color:var(--clock-muted)}
+.state span:first-child {width:.45rem;height:.45rem;flex:none;border-radius:50%;background:var(--clock-muted)}
+.state[data-mode="running"] span:first-child {background:var(--ember);box-shadow:none}
+.plain {color:var(--muted);padding:7px 9px;border-radius:8px;min-height:40px;font-size:.9rem}
+.dial-space {width:100%;margin:auto}
+.dial {width:calc(var(--dial-scale,.9) * min(100%,var(--dial-room,100%)));aspect-ratio:1;position:relative;margin:0 auto;container-type:inline-size}
+#dial {width:100%;height:100%;touch-action:none;cursor:grab;display:block;user-select:none;border-radius:50%}
+#dial:active {cursor:grabbing}
+.time {position:absolute;left:50%;top:50%;cursor:text;transform:translate(-50%,-52%);font:660 max(.7rem,15cqi)/1 "Segoe UI Variable","Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.065em;color:var(--clock-text);white-space:nowrap}
+.time[data-font="mono"] {font-family:"Cascadia Mono",Consolas,monospace;letter-spacing:-.11em;font-size:max(.7rem,13cqi)}
+/* Typing over the time keeps the look of the digits; the field is only as wide as the time. */
+.time-edit {display:flex;align-items:center;gap:0;white-space:nowrap}
+/* Placed after the general input style, which it overrides: the fields look like the digits they replace. */
+.time-edit .time-part {width:2.45ch;min-height:0;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;letter-spacing:inherit;text-align:center;caret-color:var(--ember)}
+.time-edit .time-part:focus {outline:2px solid var(--ember);outline-offset:2px}
+.time[hidden] {display:none}
+.time:focus-visible {outline:2px solid var(--ember);outline-offset:6px;border-radius:8px}
+.time[data-font="serif"] {font-family:Georgia,"Noto Serif",serif;letter-spacing:-.05em}
+.inline {display:flex;align-items:center;gap:8px}
+.primary,.ghost {border-radius:10px;min-height:44px;padding:8px 13px;font-weight:650;line-height:1.25;overflow-wrap:anywhere;max-width:100%}
+.primary {border:1px solid var(--button);background:var(--button);color:var(--button-ink)}
+.primary:hover {filter:brightness(1.14)}
+.ghost {border:1px solid var(--control-line);background:transparent;color:inherit}
+.ghost[aria-pressed="true"] {background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.pin-button {max-width:48%;font-size:.88rem}
+.clock-panel .primary {background:var(--clock-primary);border-color:var(--clock-primary);color:var(--clock-primary-ink)}
+.subtle {color:var(--muted)}
+#focusContent:empty {display:none}
+#focusContent {padding-bottom:12px;overflow-wrap:anywhere}
+.task-focus {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 10px}
+.task-focus .subtle {grid-column:1;font-size:.88rem}
+.task-focus strong,.task-focus .subtle {max-height:3lh;overflow:auto}
+.focus-actions {grid-column:2;grid-row:1 / span 2;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+#focusContent strong {font-size:clamp(1rem,1.5vw,1.3rem);line-height:1.35}
+#focusContent button {min-height:40px}
+/* Departure: one panel above the dial; the orange marks the one deadline that matters now. */
+:root {--departure-fill:rgba(234,88,12,.78)}
+:root[data-theme="dark"] {--departure-fill:rgba(251,146,60,.82)}
+.departure {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px;padding:8px 12px;margin-bottom:8px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+.departure[data-phase="prepare"],.departure[data-phase="late"],.departure.is-active {border-color:var(--ember);border-inline-start-width:4px;background:var(--accent-soft)}
+.departure-title {display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0}
+.departure-title strong {font-size:1.02rem;font-variant-numeric:tabular-nums}
+.departure-title span {color:var(--clock-muted);font-size:.88rem;overflow-wrap:anywhere}
+.departure-status {font-weight:650;font-variant-numeric:tabular-nums}
+.departure .departure-title .departure-status {color:var(--clock-text)}
+.departure.is-active .departure-title strong {font-size:clamp(1.05rem,1.8vw,1.4rem)}
+/* Countdown: one title line, then the 4 steps with the buttons beside them, so the dial stays in view. */
+.departure.is-active .departure-title {grid-column:1 / -1}
+.departure.is-active .departure-status {color:var(--accent)}
+.departure.is-active .focus-actions {grid-column:2;grid-row:2;flex-direction:column;align-items:stretch}
+.departure .focus-actions {grid-row:auto}
+.departure .focus-actions button {min-height:44px}
+.departure-line {list-style:none;margin:2px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.departure-line li {display:grid;gap:1px;padding:5px 6px 4px;border-top:3px solid var(--line);color:var(--clock-muted);font-size:.78rem;min-width:0}
+.departure-line li time {font-size:1rem;font-weight:650;color:var(--clock-text);font-variant-numeric:tabular-nums}
+.departure-line li.past {border-top-color:var(--clock-muted)}
+.departure-line li.current {border-top-color:var(--ember);color:var(--accent);font-weight:650}
+/* Stays in view at the bottom of the scrolling dialog, so the times answer each number as it is typed. */
+.departure-preview {position:sticky;bottom:-15px;z-index:1;margin-inline:-4px;padding:8px 4px 10px;border-top:1px solid var(--line);background:var(--paper);box-shadow:0 -6px 10px -8px #0003}
+.departure-preview h3 {font-size:.93rem;margin-bottom:4px}
+:root[data-departure="running"] .duration-bar {display:none}
+:root[data-departure="running"] #dial {cursor:default}
+@container (max-width:560px) {
+  .departure.is-active .focus-actions {grid-column:1;grid-row:auto;flex-direction:row;align-items:center}
+}
+@container (max-width:380px) {
+  .departure {grid-template-columns:minmax(0,1fr)}
+  .departure-line li {padding-inline:3px}
+  .departure-line li time {font-size:.92rem}
+}
+.finish-note {display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-top:8px;padding:8px 12px;border-inline-start:3px solid var(--ember);background:var(--soft);border-radius:0 8px 8px 0}
+#focusContent > .finish-note:first-child {margin-top:0}
+.finish-note strong {font-size:.98rem}
+.finish-note span {color:var(--clock-muted);font-size:.86rem;font-variant-numeric:tabular-nums}
+.duration-bar {display:flex;align-items:stretch;flex-wrap:wrap;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.duration-bar button {min-height:54px;padding:8px clamp(12px,1.4vw,22px);border-radius:12px;font-size:1rem;line-height:1.2;font-weight:700}
+.quick-start {display:inline-grid;grid-template-columns:auto minmax(0,1fr);align-items:stretch;flex:1 1 auto;max-width:24rem;min-width:0;border-radius:999px;background:var(--clock-primary);color:var(--clock-primary-ink)}
+.quick-start select {grid-area:1/1;appearance:none;min-height:54px;width:100%;min-width:5rem;border:0;border-radius:999px 0 0 999px;padding:8px 30px 8px 18px;background:transparent;color:inherit;font-size:1.17rem;font-weight:725;font-variant-numeric:tabular-nums;text-align:center;cursor:pointer}
+.quick-start::after {content:"";grid-area:1/1;align-self:center;justify-self:end;width:7px;height:7px;margin-inline-end:14px;border-block-end:2px solid;border-inline-end:2px solid;transform:translateY(-2px) rotate(45deg);pointer-events:none}
+.quick-start option {background:var(--paper);color:var(--ink)}
+.quick-start #quickFive {grid-area:1/2;border:0;border-inline-start:1px solid var(--control-line);border-radius:0 999px 999px 0;background:transparent;color:inherit;padding-inline:clamp(12px,2vw,24px);font-size:1.1rem}
+.quick-start :is(select,button):hover {background:color-mix(in srgb,var(--clock-primary-ink) 12%,var(--clock-primary))}
+.quick-start :focus-visible {outline:2px solid var(--clock-primary-ink);outline-offset:-5px}
+.duration-bar:has(.quick-start[hidden]) :is(#toggle,#reset) {min-width:7rem}
+#soundDialog .sound-body {padding-block:0 8px}
+.task-details summary::after {content:"";width:8px;height:8px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin-inline-start:7px}
+details[open]>summary::after {transform:rotate(225deg)}
+.sound-label {display:block;margin-bottom:5px}
+.inline select {flex:1;min-width:60px}
+.noise-row {margin-top:12px;padding-top:12px;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr minmax(58px,31%);align-items:center;gap:10px;font-size:.87rem}
+.noise-row label {display:flex;align-items:center;gap:6px;min-height:34px}
+input[type=checkbox],input[type=range] {accent-color:var(--accent);cursor:pointer}
+input[type=range] {width:100%;min-width:0;min-height:32px}
+/* An off noise keeps its volume but shows it greyed, so the slider does not read as switched on. */
+.noise-row input[type=range]:disabled {accent-color:var(--line);opacity:.55;cursor:not-allowed}
+.sound-custom {display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.sound-custom[hidden] {display:none}
+.sound-note {margin:8px 0 0;font-size:.8rem;line-height:1.5}
+.sound-status {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:.86rem}
+.sound-status[hidden] {display:none}
+.extension-steps ol {margin:10px 0 0;padding-left:1.4em;display:grid;gap:12px;line-height:1.55}
+.extension-steps li .controls {justify-content:flex-start;margin-top:6px}
+input[type=checkbox] {width:17px;height:17px;margin:0;vertical-align:middle;flex:none}
+input:not([type=checkbox],[type=range]),select,textarea {border:1px solid var(--control-line);background:var(--field);border-radius:9px;padding:8px 10px;min-height:43px}
+input[type=color] {min-width:58px}
+textarea {resize:vertical}
+footer {display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:58px;color:var(--muted);font-size:.8rem}
+#list {display:grid;gap:9px}
+.list-panel,.notice {padding:16px clamp(13px,2.2vw,23px)}
+.row {display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.row>div {min-width:0}
+.row h2 {overflow-wrap:anywhere}
+.controls {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+.list-panel .subtle {margin-top:4px;overflow-wrap:anywhere}
+.trip-times {margin-top:10px;padding:9px 12px;background:var(--accent-soft);border-radius:8px;color:var(--accent)}
+.notice {margin-top:14px;border-color:var(--control-line)}
+.notice .row+.row {margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.chip {display:inline-block;background:var(--soft);border-radius:999px;padding:2px 8px;font-size:.8rem;color:var(--muted)}
+dialog {width:min(500px,calc(100% - 22px));max-height:calc(100% - 22px);border:1px solid var(--line);border-radius:18px;background:var(--paper);color:inherit;box-shadow:0 18px 72px #0a0a0a45;padding:15px clamp(14px,5vw,25px) 20px}
+dialog::backdrop {background:#0a0a0a87}
+.dialog-head,.dialog-actions {display:flex;justify-content:space-between;align-items:center;gap:10px}
+.dialog-head {margin-bottom:12px}
+.dialog-head h2 {font-size:1.25rem}
+.dialog-actions {justify-content:flex-end;margin-top:16px}
+#fields {display:grid;gap:12px}
+.field {display:grid;gap:5px;min-width:0;font-size:.93rem;font-weight:600}
+.field input,.field select,.field textarea {width:100%;font-size:1rem;font-weight:400}
+.task-title input {min-height:50px}
+.task-details {border-top:1px solid var(--line)}
+.task-details summary {display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;list-style:none;color:var(--muted);font-size:.9rem}
+.task-details summary::-webkit-details-marker {display:none}
+.task-details>div {display:grid;gap:10px;padding-top:4px}
+.cols {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mcp-keys {list-style:none;padding:0;margin:0}
+.mcp-keys li {border-top:1px solid var(--line);padding:9px 0}
+.mcp-keys li strong {overflow-wrap:anywhere}
+fieldset {border:1px solid var(--control-line);border-radius:9px;margin:0;min-width:0;padding:9px 10px;display:flex;gap:9px;flex-wrap:wrap}
+label.check {display:flex;align-items:center;gap:6px;min-height:36px}
+#formError {color:var(--danger);margin-top:9px}
+#formStatus {margin-top:9px}
+.danger {color:var(--danger)}
+#toast {position:fixed;z-index:2;bottom:18px;left:50%;transform:translateX(-50%);padding:10px 16px;background:var(--button);color:var(--button-ink);border-radius:10px;max-width:90%;box-shadow:0 4px 14px #0003}
+/* The undo bar stays at the bottom; other notices move above it instead of covering it. */
+#undoBar {position:fixed;z-index:3;bottom:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:min(92%,34rem);padding:6px 6px 6px 16px;background:var(--button);color:var(--button-ink);border-radius:10px;box-shadow:0 4px 14px #0003}
+#undoBar[hidden] {display:none}
+#undoText {overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.undo-button {flex:none;min-height:40px;padding:6px 12px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font-weight:650}
+.undo-button:hover {background:color-mix(in srgb,var(--button-ink) 14%,transparent)}
+.undo-button:focus-visible {outline:2px solid var(--button-ink);outline-offset:2px}
+body:has(#undoBar:not([hidden])) #toast {bottom:84px}
+@media(max-height:670px) {
+  .topbar-inner {min-height:54px}
+  main {padding-top:12px}
+  .heading {margin-bottom:10px}
+  .clock-panel {padding:9px 15px 12px}
+}
+@media(max-width:720px) {
+  .topbar-inner {min-height:48px;padding:0 14px}
+  .brand {min-height:46px}
+  .grid {grid-template-columns:1fr;gap:12px}
+  main {padding-inline:12px}
+  .list-panel .row {display:block}
+  .list-panel .controls {justify-content:flex-start;margin-top:10px}
+}
+
+@media(max-height:440px) {
+  .topbar-inner {min-height:44px}
+  main {padding-top:8px}
+  .heading {align-items:center;margin-bottom:8px}
+  #timerPage .date {display:none}
+  h1 {font-size:1.35rem}
+}
+@media(max-width:385px) {
+  .clock-panel {padding:9px 10px 13px}
+  .primary,.ghost {padding-inline:9px}
+  .cols {grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce) {* {scroll-behavior:auto!important}}
+
+/* One column (summary row, timer, lists) unless fitDial() finds room for the lists beside a dial as tall as the
+   window allows; then it sets data-clock="side" and the width of the timer column. */
+.workspace {grid-template-columns:minmax(0,1fr);grid-template-areas:"glance" "clock" "lists";row-gap:10px}
+:root[data-clock="side"] .workspace {grid-template-columns:calc(var(--dial-room,480px) * var(--dial-scale,.9) + var(--clock-side,300px)) minmax(var(--lists-min),1fr);grid-template-areas:"clock lists"}
+:root[data-clock="side"] .glance {display:none}
+:root[data-clock="side"] .dial {width:100%}
+.workspace .clock-panel {grid-area:clock;container-type:inline-size}
+.workspace .planner {grid-area:lists}
+.clock-head {padding-top:4px;column-gap:8px;row-gap:0}
+.clock-head .plain {padding-inline:7px;font-size:.83rem}
+#backToTimer {min-height:44px}
+
+@media(min-width:721px) and (min-aspect-ratio:8/5) {
+  main:has(#timerPage:not([hidden])) {padding-top:10px}
+  #timerPage .heading {margin-bottom:8px}
+  .clock-panel {padding-block:10px}
+}
+/* A large timer has room for its tools beside the duration selector. */
+@media(min-width:2000px) and (min-aspect-ratio:8/5) {
+  body:has(#timerPage:not([hidden])) .topbar-inner {min-height:44px}
+  #timerPage .heading > div {display:flex;align-items:baseline;flex-direction:row-reverse;gap:12px}
+  #timerPage .heading .date {margin:0}
+}
+/* Portrait: the controls sit above the dial, which takes the width; a wide panel has room for them on one row. */
+@media(orientation:portrait) {
+  @container (min-width:980px) {
+    .clock-rail {display:flex;align-items:center}
+    .clock-rail > .duration-bar {width:48%;min-height:58px;padding:0 14px 0 0;border:0}
+    .clock-rail > .clock-head {width:50%;min-height:58px;padding:0 0 0 12px;border-inline-start:1px solid var(--line)}
+  }
+}
+/* Landscape: the controls stand in a column beside the dial, so the dial can take the height of the window. */
+@media(orientation:landscape) {
+  .clock-panel {display:grid;grid-template-columns:var(--rail-w) minmax(0,1fr);grid-template-areas:"focus focus" "rail dial";column-gap:var(--rail-gap);align-items:start}
+  #focusContent {grid-area:focus}
+  .clock-rail {grid-area:rail;display:grid;gap:10px}
+  .dial-space {grid-area:dial}
+  .clock-rail .quick-start {flex-basis:100%;max-width:none}
+  .clock-rail :is(#toggle,#reset) {flex:1 1 0;min-width:0}
+  .clock-rail .clock-head {justify-content:flex-start;padding-top:0;row-gap:2px}
+  .clock-rail :is(.state,.dial-sizing) {flex-basis:100%}
+  .clock-rail .state {min-height:28px}
+  .clock-rail .dial-sizing input[type=range] {flex:1;width:auto}
+}
+/* DESIGN.md reserves chromatic accents for small details on neutral surfaces. */
+[data-category="tasks"],.glance [data-id="tasks"] {--section-marker:#22863a}
+[data-category="events"],.glance [data-id="events"] {--section-marker:#3b82f6}
+[data-category="routines"],.glance [data-id="routines"] {--section-marker:#7c2d12}
+:root[data-theme="dark"] :is([data-category="routines"],.glance [data-id="routines"]) {--section-marker:#fb923c}
+.planner {display:grid;gap:12px;min-width:0}
+.home-section {border:1px solid var(--line);border-radius:12px;background:var(--paper);padding:0 14px 8px;min-width:0}
+.home-section header {background:var(--paper);color:var(--ink);border-bottom:1px solid var(--line);padding-block:6px}
+.home-section h2::before,.glance strong::before {content:"";display:inline-block;width:4px;height:.95em;margin-inline-end:8px;border-radius:2px;vertical-align:-.05em;background:var(--section-marker)}
+.home-section h2 {font-size:1.05rem}
+.clock-head {flex-wrap:wrap}
+.dial-sizing {display:flex;align-items:center;gap:6px;font-size:.78rem;color:var(--clock-muted)}
+.dial-sizing input[type=range] {width:clamp(3.5rem,9vw,8rem);min-height:36px;accent-color:var(--clock-text)}
+.dial-sizing output {min-width:3ch;font-variant-numeric:tabular-nums}
+
+.home-section header,.home-section li,.home-actions {display:flex;gap:8px;align-items:center}
+.home-section header,.home-section li {justify-content:space-between}
+.home-section header {min-height:42px}
+.home-section header button {color:var(--muted);font-weight:600}
+.home-section .list-link {display:block;margin-inline-start:auto;text-align:end;font-weight:600}
+.home-section ul {list-style:none;padding:0;margin:0}
+.home-section li {min-height:52px;padding-block:4px}
+.home-section li + li {border-top:1px solid var(--line)}
+.home-section .subtle {margin:4px 0 10px}
+.home-item {min-width:0;display:grid}
+.home-item small {color:var(--muted);font-variant-numeric:tabular-nums}
+.home-item .chip {font-size:.75rem;padding:1px 7px;border:1px solid var(--control-line)}
+.item-title {padding:4px 0;min-height:42px;text-align:start;color:var(--ink);background:transparent;border:0;font-weight:600;overflow-wrap:anywhere}
+.item-title:hover {color:var(--accent);text-decoration:underline}
+.home-actions {justify-content:flex-end;flex-wrap:wrap}
+.home-actions button {min-height:42px;font-size:.85rem}
+/* Long titles (for example from a pasted note) stay three lines so the row actions keep their words. */
+.home-item .item-title {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.home-actions button {white-space:nowrap}
+@media(max-width:720px) {
+  .grid.workspace {gap:10px}
+
+  .home-actions {max-width:52%}
+}
+/* Interval routines: a countdown bar under the name (filled from ui/app.mjs paintRoutines), and a trash button. */
+.run-meter {display:flex;align-items:center;gap:8px;margin-top:4px;font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
+/* On the home lists the bar runs under the name and the buttons, across the row; the buttons stay on one line. */
+li[data-routine] {flex-wrap:wrap;row-gap:0}
+li[data-routine] .home-item {flex:1}
+li[data-routine] .home-actions {flex-wrap:nowrap;max-width:none}
+li[data-routine] .run-meter {flex-basis:100%;margin:0 0 8px}
+.run-meter progress {flex:1;min-width:2.5rem;height:6px;appearance:none;border:0;border-radius:999px;background:var(--line);overflow:hidden;color:var(--accent)}
+.run-meter progress::-webkit-progress-bar {background:var(--line);border-radius:999px}
+.run-meter progress::-webkit-progress-value {background:var(--accent);border-radius:999px}
+.run-meter progress::-moz-progress-bar {background:var(--accent);border-radius:999px}
+:is([data-state=ready],[data-state=waiting],[data-state=paused]) .run-meter progress {opacity:.45}
+[data-routine] .icon-button {font-size:1rem;color:var(--muted)}
+[data-routine] .icon-button svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+[data-routine] .icon-button:hover {color:var(--danger)}
+/* The routine editor's start-and-end-time toggle is drawn as a switch. */
+label.switch input {appearance:none;width:2.6rem;height:1.5rem;margin:0;border-radius:999px;background:var(--control-line);position:relative;flex:none;transition:background .15s}
+label.switch input::before {content:"";position:absolute;top:3px;left:3px;width:calc(1.5rem - 6px);height:calc(1.5rem - 6px);border-radius:50%;background:#fff;transition:transform .15s}
+label.switch input:checked {background:var(--accent)}
+label.switch input:checked::before {transform:translateX(1.1rem)}
+label.switch input:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+@media(prefers-reduced-motion:reduce) {label.switch input,label.switch input::before {transition:none}}
+
+/* The summary row jumps to the lists whenever they sit below the timer. */
+.glance {grid-area:glance;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.glance button {display:grid;align-content:center;text-align:start;min-height:48px;padding:4px 8px;background:var(--paper);border:1px solid var(--line);border-radius:9px}
+.glance strong {font-size:.8rem}
+.glance span {font-size:.82rem;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.glance strong::before {width:3px;margin-inline-end:5px}
+.glance button:hover {background:var(--hover);border-color:var(--control-line)}
+@media(max-width:720px) and (max-height:700px) {
+  #timerPage .heading {margin-bottom:5px}
+  #timerPage .heading .date {display:none}
+  #timerPage .heading h1 {font-size:1.3rem}
+
+}
+
+@container (max-width:380px) {
+  .task-focus {grid-template-columns:minmax(0,1fr)}
+  .focus-actions {grid-column:1;grid-row:auto}
+  .duration-bar {gap:5px}
+  .duration-bar button {font-size:.9rem;padding-inline:9px}
+  .quick-start {flex:1 1 auto}
+  .quick-start select,.quick-start #quickFive {font-size:1.04rem}
+  .clock-head {justify-content:flex-start;column-gap:5px}
+}
+@media(max-height:440px) {
+  .task-focus strong,.task-focus .subtle {max-height:2lh}
+}

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <ApplicationId>jp.todotimer.app</ApplicationId>
+    <ApplicationTitle>To DO Timer</ApplicationTitle>
+    <ApplicationVersion>12</ApplicationVersion>
+    <ApplicationDisplayVersion>1.8.0</ApplicationDisplayVersion>
+    <AndroidPackageFormats>apk</AndroidPackageFormats>
+    <AndroidManifest>AndroidManifest.xml</AndroidManifest>
+    <AndroidUseAapt2>true</AndroidUseAapt2>
+    <RunAOTCompilation>false</RunAOTCompilation>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Xamarin.Firebase.Messaging" Version="124.1.1.1" />
+    <AndroidAsset Include="../../ui/*.mjs;../../ui/*.html;../../ui/*.css;../../ui/app-icon.svg" Link="ui/%(Filename)%(Extension)" />
+    <AndroidAsset Include="../../ui/sounds/*.wav" Link="ui/sounds/%(Filename)%(Extension)" />
+    <!-- The same end sounds as notification channel sounds; raw resource names allow only a-z, 0-9 and _. -->
+    <AndroidResource Include="../../ui/sounds/*.wav" Link="Resources/raw/timer_%(Filename)%(Extension)" />
+    <Compile Include="../DeviceApi.cs" Link="DeviceApi.cs" />
+    <Compile Include="../UiBridge.cs" Link="UiBridge.cs" />
+  </ItemGroup>
+</Project>

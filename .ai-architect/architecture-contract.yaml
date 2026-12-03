@@ -1,0 +1,89 @@
+schema_version: 1.0.0
+revision: 2
+scope: todo-timer-initial-release
+architecture_style: windows-and-android-clients-with-shared-data
+quality_attributes:
+  - name: departure-alert-reliability
+    priority: 1
+    rationale: 画面消灯中も準備と出発の予定時刻に合図が要る。
+    measurable_signal: 対象実機で予約済みの通知が指定時刻に一回だけ表示される。
+  - name: synchronization
+    priority: 1
+    rationale: どちらの端末から更新しても予定と作業状態を引き継ぐ。
+    measurable_signal: 接続中かつ画面消灯中のmotoがWindowsからの変更を自動受信し、旧通知の時刻より前に予約を置き換えることを検証する。
+components:
+  - id: timer-ui
+    responsibility: 盤面、単一タスク、音の操作、Windowsの最前面固定を提供する。
+    owns_data:
+      - 盤面設定
+      - 実行中のタイマー
+    public_interfaces:
+      - operate-timer
+  - id: calendar-integration
+    responsibility: Googleカレンダーを読み書きし、予定変更を両端末へ取り込む。
+    owns_data:
+      - 同期済み予定の端末内控え
+      - 同期状態
+    public_interfaces:
+      - edit-event
+      - observe-event-changes
+  - id: departure-notifications
+    responsibility: 到着目標から準備と出発を計算し、motoの通知を予約・取り消しする。
+    owns_data:
+      - 端末内の通知予約
+    public_interfaces:
+      - reconcile-departure-alerts
+  - id: shared-activity
+    responsibility: To Do、ルーチン、移動設定、実施記録を両端末で同期する。
+    owns_data:
+      - タスクとルーチンの記録
+      - 外出用の準備時間と移動時間
+    public_interfaces:
+      - sync-activities
+external_boundaries:
+  - id: google-calendar
+    responsibility: 共有予定を保持し、認可された利用者による更新を受け付ける。
+  - id: android-os
+    responsibility: 端末内に予約された時刻に通知を起動する。
+dependency_rules:
+  - source: departure-notifications
+    target: calendar-integration
+    policy: allow-via-interface
+    via_interface: observe-event-changes
+    rationale: 通知の再計算は同期した予定変更を入力にする。
+  - source: departure-notifications
+    target: shared-activity
+    policy: allow-via-interface
+    via_interface: sync-activities
+    rationale: 確定した移動と準備の設定を計算に使う。
+  - source: departure-notifications
+    target: android-os
+    policy: allow
+    rationale: 通知の時刻予約は端末の機能が担う。
+  - source: calendar-integration
+    target: google-calendar
+    policy: allow
+    rationale: 接続と読み書きの処理を予定連携に集約する。
+  - source: departure-notifications
+    target: google-calendar
+    policy: deny
+    rationale: 通知の予約は端末内の予定と変更イベントを使用する。
+required_practices:
+  - 同じ予定に対する変更を繰り返し受信しても通知は重複させない。
+  - 同期と通知予約の状態は確認できるようにする。
+prohibited_practices:
+  - アプリ配布物に共有の秘密情報を埋め込む。
+  - 予定本文、住所、認証情報を運用ログへ記録する。
+decision_ids:
+  - ADR-001
+unresolved_questions:
+  - id: Q-001
+    question: 対象PCとmotoのOSバージョン、Windowsで使うブラウザは何か。
+    decision_impact: 初版の配布条件と実機確認の対象を決める。
+    critical: false
+    answer: null
+  - id: Q-002
+    question: To Do・ルーチン・外出設定を共有する保存先と認証は何を使うか。
+    decision_impact: 同期、競合解消、配布を具体化する。
+    critical: false
+    answer: null

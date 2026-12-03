@@ -1,0 +1,38 @@
+# セッションごとの一時状態（WHITEBOARD参照済みマーカー）。コミット不要。
+.github/.session/
+
+# Python
+__pycache__/
+*.pyc
+
+# レビューレポート出力（reviewing-code スキルが生成）
+docs/reviews/
+
+# Build outputs and server-local data
+**/bin/
+**/obj/
+**/node_modules/
+/dist/
+/server/.env
+/server/data/
+
+# 公開リポジトリ（kechirojp/To-DO-Timer）には載せず、手元だけに置くもの（2026-12-01 利用者の判断）。
+# AI エージェントの指示体系は非公開のひな型（template）から来たもので、手元のエージェントは引き続きこれを読む。
+/.github/
+/.claude/
+/.agents/
+/.codex/
+/.gemini/
+/AGENTS.md
+/CLAUDE.md
+/GEMINI.md
+/CODEX_SETUP.md
+/CLAUDE_CODE_SETUP.md
+/README_for_AI.md
+/TEMPLATE_README.md
+# 進捗ボード・作業記録・既知エラー・プロジェクトの参照表と、ひな型の資料
+/WHITEBOARD.md
+/ERROR_KNOWLEDGE_BASE.md
+/PROJECT_REFERENCE.md
+/docs/whiteboard/
+/docs/blender-skills.md

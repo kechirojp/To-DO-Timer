@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "To DO Timer — 作業に戻る",
+  "version": "1.1.0",
+  "description": "集中タイマー中に指定サイトを開く前に、作業へ戻る選択肢を表示します。",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsr8T+Im2+kQHxL6CP+1TFMP+iDo2iPlZ9h0JqVFWeaoaw3ivkN7pLIhYyvLflkGfwrdgFCvKSM5uzGj46gJ2DawepVi59/x8JoKSHBMjckuyEB9P3RMiE6w0i8GMXZ5j6M/OP8kJ8CgcQDs/V1zlhMj2Upmv7XJ58IZMQHQ/CZfla17n6Z2DN9tSzGhVcVWrXsKQwU3o1lfpPCGhMO7vUCCYMQqwfHQkaqFOFe78+QN+feqv3eDD2vNav5nKbDumj/BHXdoJL6erH/bb1OKUCL158ZDaZfKlXALkj2FyKFpA1NgGK2wnlx1wQQ0FoeVIfz7MIB9kMRh3r3bY65d3JQIDAQAB",
+  "icons": {
+    "16": "app-icon-16.png",
+    "32": "app-icon-32.png",
+    "48": "app-icon-48.png",
+    "128": "app-icon-128.png"
+  },
+  "permissions": [
+    "declarativeNetRequestWithHostAccess",
+    "nativeMessaging",
+    "storage",
+    "alarms",
+    "webNavigation"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "hold.html"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
+    }
+  ]
+}
